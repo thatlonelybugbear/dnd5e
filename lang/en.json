@@ -2709,8 +2709,8 @@
             "label": "Change Conditions"
           },
           "evaluateOnApplication": {
-            "hint": "When this effect is first applied to a target, evaluate the Value as a roll formula and store the result. Use Replacement to choose where roll data references come from.",
-            "label": "Evaluate Roll on Application"
+            "hint": "Available for dice rolls and references to scales or flags. Roll once when the effect is applied and store the total. Use Replacement to choose where references come from.",
+            "label": "Roll Once on Application"
           },
           "key": {
             "label": "Attribute Key"
@@ -2752,6 +2752,7 @@
   },
   "Change": {
     "Configuration": "Change Configuration",
+    "RollReferenceWarning": "In {replacement}, choose {origin} or {target}. Unresolved references count as 0.",
     "Group": {
       "Custom": "Custom",
       "DamageApplicationOptions": "Damage Application Options",

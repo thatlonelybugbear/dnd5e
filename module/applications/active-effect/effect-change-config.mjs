@@ -156,14 +156,79 @@ export default class EffectChangeConfig extends DocumentSheet5e {
   /* -------------------------------------------- */
 
   /** @inheritDoc */
+  _attachPartListeners(partId, htmlElement, options) {
+    super._attachPartListeners(partId, htmlElement, options);
+    if ( partId !== "config" ) return;
+    htmlElement.querySelector('[name="value"]')?.addEventListener("input", () => this.#updateRollWarning());
+  }
+
+  /* -------------------------------------------- */
+
+  /** @inheritDoc */
+  async _onRender(context, options) {
+    await super._onRender(context, options);
+    this.#updateRollWarning();
+  }
+
+  /* -------------------------------------------- */
+
+  /** @inheritDoc */
   _onChangeForm(formConfig, event) {
     super._onChangeForm(formConfig, event);
+    if ( ["value", "replacement", "evaluateOnApplication"].includes(event.target.name) ) this.#updateRollWarning();
     if ( event.target.name !== "type" ) return;
 
     const form = event.currentTarget;
     const formData = new foundry.applications.ux.FormDataExtended(form);
     foundry.utils.mergeObject(this.change, formData.object);
     this.render({ [INTERNAL_RENDER]: true });
+  }
+
+  /* -------------------------------------------- */
+
+  /** Update the evaluation warning. */
+  #updateRollWarning() {
+    const form = this.form;
+    const group = form?.querySelector("[data-roll-evaluation]");
+    if ( !group ) return;
+
+    const { value, replacement, evaluateOnApplication } = form.elements;
+    const formula = Roll.replaceFormulaData(value.value, {}, { missing: "1" });
+    evaluateOnApplication.disabled = !EffectChangeConfig.#canRollOnApplication(value.value, formula);
+    if ( evaluateOnApplication.disabled ) evaluateOnApplication.checked = false;
+
+    const warning = group.querySelector("[data-roll-warning]");
+    let message;
+    if ( !evaluateOnApplication.disabled && evaluateOnApplication.checked && !replacement.value
+      && (formula !== value.value) ) {
+      message = _loc("DND5E.EFFECT.Change.RollReferenceWarning", {
+        replacement: _loc("DND5E.EFFECT.BASE.FIELDS.changes.element.replacement.label"),
+        origin: _loc("DND5E.EFFECT.Replacement.Origin"),
+        target: _loc("DND5E.EFFECT.Replacement.Target")
+      });
+    }
+    warning.hidden = !message;
+    if ( message ) {
+      warning.dataset.tooltip = message;
+      warning.setAttribute("aria-label", message);
+    }
+  }
+
+  /* -------------------------------------------- */
+
+  /**
+   * Check whether the value includes dice or references that can supply dice at application time.
+   * @param {string} value    The change value before replacement.
+   * @param {string} formula  The formula with placeholders for data references.
+   * @returns {boolean}
+   */
+  static #canRollOnApplication(value, formula) {
+    try {
+      return !new Roll(formula).isDeterministic || /@\{?(?:scale|flags|item\.flags)\.[-.\w]+/.test(value);
+    } catch {
+      // Change values can also be plain text or structured data.
+      return false;
+    }
   }
 
   /* -------------------------------------------- */
@@ -180,6 +245,10 @@ export default class EffectChangeConfig extends DocumentSheet5e {
     const change = changes.find(c => c._id === this.options.changeId);
     if ( !change ) return;
     foundry.utils.mergeObject(change, foundry.utils.expandObject(formData.object));
+    if ( change.evaluateOnApplication && (typeof change.value === "string") ) {
+      const formula = Roll.replaceFormulaData(change.value, {}, { missing: "1" });
+      change.evaluateOnApplication = EffectChangeConfig.#canRollOnApplication(change.value, formula);
+    }
     try {
       if ( typeof change.value === "string" ) change.value &&= JSON.parse(change.value);
     } catch {}

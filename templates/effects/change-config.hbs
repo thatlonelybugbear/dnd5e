@@ -14,8 +14,17 @@
     {{ formField fields.replacement name=(concat prefix "replacement") value=source.replacement
                  blank="DND5E.EFFECT.Replacement.NoChange" localize=true rootId=partId }}
     {{#if fields.evaluateOnApplication}}
-    {{ formField fields.evaluateOnApplication name=(concat prefix "evaluateOnApplication")
-                 value=source.evaluateOnApplication rootId=partId }}
+    <div class="form-group" data-roll-evaluation>
+        <label for="{{ partId }}-evaluateOnApplication">
+            {{ localize "DND5E.EFFECT.BASE.FIELDS.changes.element.evaluateOnApplication.label" }}
+        </label>
+        <div class="form-fields">
+            <i class="fa-solid fa-triangle-exclamation warning" data-roll-warning tabindex="0" role="img" hidden></i>
+            {{ formInput fields.evaluateOnApplication name=(concat prefix "evaluateOnApplication")
+                         value=source.evaluateOnApplication id=(concat partId "-evaluateOnApplication") }}
+        </div>
+        <p class="hint">{{ localize "DND5E.EFFECT.BASE.FIELDS.changes.element.evaluateOnApplication.hint" }}</p>
+    </div>
     {{/if}}
     {{#if fields.conditions}}
     {{ formField fields.conditions name=(concat prefix "conditions") value=source.conditions rootId=partId }}
