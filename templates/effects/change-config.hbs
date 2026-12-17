@@ -21,7 +21,8 @@
         <div class="form-fields">
             <i class="fa-solid fa-triangle-exclamation warning" data-roll-warning tabindex="0" role="img" hidden></i>
             {{ formInput fields.evaluateOnApplication name=(concat prefix "evaluateOnApplication")
-                         value=source.evaluateOnApplication id=(concat partId "-evaluateOnApplication") }}
+                         value=source.evaluateOnApplication id=(concat partId "-evaluateOnApplication")
+                         input=inputs.createCheckboxInput }}
         </div>
         <p class="hint">{{ localize "DND5E.EFFECT.BASE.FIELDS.changes.element.evaluateOnApplication.hint" }}</p>
     </div>
