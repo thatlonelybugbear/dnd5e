@@ -15,6 +15,9 @@ export default class EffectApplicationElement extends ChatTrayElement {
   /*  Properties                                  */
   /* -------------------------------------------- */
 
+  // Serialize tray reads and writes on this client so overlapping applications see the latest stack count.
+  static #applicationQueue = new foundry.utils.Semaphore(1);
+
   /**
    * The HTML tag named used by this element.
    * @type {string}
@@ -241,6 +244,24 @@ export default class EffectApplicationElement extends ChatTrayElement {
 
     // Get any effect changes provided by the activity & add flags
     const changes = activity?.getAppliedEffectChanges(effect, { chatMessage: this.chatMessage, target: actor }) ?? {};
+    const { reapplication } = effect.system;
+    const existingEffect = reapplication === "separate"
+      ? null
+      : actor.effects.find(e => e._stats[sourceKey] === effect.uuid);
+    const refresh = existingEffect && {
+      _id: existingEffect.id,
+      disabled: false,
+      duration: { expired: false, ...changes.duration },
+      start: effect.constructor.getEffectStart()
+    };
+
+    if ( (reapplication === "stack") && existingEffect && !existingEffect.disabled && !existingEffect.duration.expired ) {
+      return { action: "update", data: {
+        ...refresh,
+        system: { reapplication, stacks: existingEffect.system.stacks + 1 }
+      } };
+    }
+
     foundry.utils.mergeObject(changes, {
       flags: {
         dnd5e: {
@@ -260,20 +281,12 @@ export default class EffectApplicationElement extends ChatTrayElement {
       }
     });
 
-    // Enable an existing effect on the target if it originated from this effect
-    const existingEffect = actor.effects.find(e => e._stats[sourceKey] === effect.uuid);
-    if ( existingEffect ) {
-      return { action: "update", data: foundry.utils.mergeObject({
-        _id: existingEffect.id,
-        disabled: false,
-        duration: {
-          expired: false
-        },
-        start: effect.constructor.getEffectStart()
-      }, changes) };
+    // Refresh the first effect with the same source UUID, preserving its stack count and captured change values.
+    if ( existingEffect && (reapplication !== "stack") ) {
+      return { action: "update", data: foundry.utils.mergeObject(refresh, changes) };
     }
 
-    // Otherwise, create a new effect on the target
+    // Prepare fresh change values for a new copy or an expired or disabled stack.
     const effectData = foundry.utils.mergeObject({
       ...effect.toObject(),
       disabled: false,
@@ -289,6 +302,13 @@ export default class EffectApplicationElement extends ChatTrayElement {
       activity ?? item ?? originActor,
       actor
     );
+
+    if ( existingEffect ) {
+      changes.system.reapplication = reapplication;
+      changes.system.stacks = 1;
+      changes.system.changes = effectData.system.changes;
+      return { action: "update", data: foundry.utils.mergeObject(refresh, changes) };
+    }
 
     return { action: "create", data: effectData };
   }
@@ -323,11 +343,29 @@ export default class EffectApplicationElement extends ChatTrayElement {
    */
   async _onApplyEffects() {
     const effects = this.effects.filter(e => this.effectChecked(e.uuid));
+    const targets = this.#getTargets();
+    await EffectApplicationElement.#applicationQueue.add(() => this.#applyEffects(effects, targets));
+    if ( game.settings.get("dnd5e", "autoCollapseChatTrays") !== "manual" ) {
+      this.open = false;
+    }
+  }
+
+  /* -------------------------------------------- */
+
+  /**
+   * Prepare and apply the selected effects as one queued operation.
+   * @param {ActiveEffect5e[]} effects  The selected effects.
+   * @param {string[]} targets         The selected target UUIDs.
+   */
+  async #applyEffects(effects, targets) {
     const operations = [];
-    for ( const uuid of this.#getTargets() ) {
+    const seen = new Set();
+    for ( const uuid of targets ) {
       const doc = await fromUuid(uuid);
       const actor = doc?.actor ?? doc;
-      if ( !actor?.isOwner ) continue;
+      if ( !actor?.isOwner || seen.has(actor.uuid) ) continue;
+      // Two linked tokens in a trench coat are still one actor.
+      seen.add(actor.uuid);
       const data = [];
       const updates = [];
       for ( const effect of effects ) {
@@ -344,9 +382,6 @@ export default class EffectApplicationElement extends ChatTrayElement {
       }
     }
     if ( operations.length ) await foundry.documents.modifyBatch(operations);
-    if ( game.settings.get("dnd5e", "autoCollapseChatTrays") !== "manual" ) {
-      this.querySelector(".collapsible").dispatchEvent(new PointerEvent("click", { bubbles: true, cancelable: true }));
-    }
   }
 
   /* -------------------------------------------- */

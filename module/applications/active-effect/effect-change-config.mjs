@@ -199,13 +199,18 @@ export default class EffectChangeConfig extends DocumentSheet5e {
 
     const warning = group.querySelector("[data-roll-warning]");
     let message;
-    if ( !evaluateOnApplication.disabled && evaluateOnApplication.checked && !replacement.value
-      && (formula !== value.value) ) {
-      message = _loc("DND5E.EFFECT.Change.RollReferenceWarning", {
-        replacement: _loc("DND5E.EFFECT.BASE.FIELDS.changes.element.replacement.label"),
-        origin: _loc("DND5E.EFFECT.Replacement.Origin"),
-        target: _loc("DND5E.EFFECT.Replacement.Target")
-      });
+    if ( !evaluateOnApplication.disabled && evaluateOnApplication.checked ) {
+      if ( ActiveEffect.implementation.hasStackReference(value.value) ) {
+        message = _loc("DND5E.EFFECT.Reapplication.StackEvaluationError", {
+          option: _loc("DND5E.EFFECT.BASE.FIELDS.changes.element.evaluateOnApplication.label")
+        });
+      } else if ( !replacement.value && (formula !== value.value) ) {
+        message = _loc("DND5E.EFFECT.Change.RollReferenceWarning", {
+          replacement: _loc("DND5E.EFFECT.BASE.FIELDS.changes.element.replacement.label"),
+          origin: _loc("DND5E.EFFECT.Replacement.Origin"),
+          target: _loc("DND5E.EFFECT.Replacement.Target")
+        });
+      }
     }
     warning.hidden = !message;
     if ( message ) {

@@ -100,7 +100,9 @@ export default class ActiveEffectSheet5e extends ApplicationV2Mixin(ActiveEffect
    * @protected
    */
   async _prepareDetailsContext(context, options) {
-    const { statuses, system } = context.document;
+    const { statuses, system, transfer } = context.document;
+    context.showReapplication = !context.isActorEffect && !transfer && !system.isRider;
+    context.showStacks = context.isActorEffect && (system.reapplication === "stack");
     if ( system.conditions ) {
       if ( statuses.size && system.conditions.some(f => f.k?.startsWith?.("statuses.")) ) {
         context.conditionsWarning = "DND5E.EFFECT.Warning.StatusCondition";

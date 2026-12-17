@@ -18,6 +18,8 @@ const { NumberField, ObjectField, SchemaField, SetField, StringField } = foundry
 
 const BONUS_SHIM_REGEX = new RegExp(/system\.(abilities|skills|tools)\.(\w+)\.bonuses\.(check|save)/);
 const ATTACK_ABILITY_SHIM_REGEX = new RegExp(/system\.activities\.\w+\.attack\.ability/);
+// Match both reference forms supported by Roll.replaceFormulaData() in Foundry's roll.mjs.
+const EFFECT_STACKS_REFERENCE = new RegExp(/(@\{effect\.stacks\}|@effect\.stacks(?![-.\w]))/g);
 
 /**
  * Extend the base ActiveEffect class to implement system-specific logic.
@@ -354,6 +356,12 @@ export default class ActiveEffect5e extends DependentDocumentMixin(foundry.docum
     // Apply shims to moved fields
     change = change.effect?._applyChangeShim(change) ?? change;
 
+    const stacks = change.effect?.system.stacks;
+    if ( (stacks != null) && (typeof change.value === "string") ) {
+      const value = change.value.replace(EFFECT_STACKS_REFERENCE, String(stacks));
+      if ( value !== change.value ) change = { ...change, value };
+    }
+
     // Manually check conditions for changes without associated effects
     if ( !change.effect && (change.conditions?.check(options.replacementData ?? {}) === false) ) return {};
 
@@ -564,6 +572,17 @@ export default class ActiveEffect5e extends DependentDocumentMixin(foundry.docum
   /* -------------------------------------------- */
 
   /**
+   * Does this formula reference the effect's live stack count?
+   * @param {string} formula  The formula to check.
+   * @returns {boolean}
+   */
+  static hasStackReference(formula) {
+    return formula.search(EFFECT_STACKS_REFERENCE) !== -1;
+  }
+
+  /* -------------------------------------------- */
+
+  /**
    * Resolve roll data references and opted-in formulas before creating an applied effect.
    * @param {object[]} changes         Effect change data in json-serializable format.
    * @param {*} [origin]               The origin of the effect to be applied.
@@ -580,9 +599,18 @@ export default class ActiveEffect5e extends DependentDocumentMixin(foundry.docum
       if ( typeof change.value !== "string" ) continue;
 
       const data = change.replacement === "origin" ? oData : change.replacement === "target" ? tData : null;
-      if ( data ) change.value = Roll.replaceFormulaData(change.value, data);
+      // Bind origin or target data while preserving the live stack reference.
+      if ( data ) {
+        change.value = change.value.split(EFFECT_STACKS_REFERENCE)
+          .map((part, index) => index % 2 ? part : Roll.replaceFormulaData(part, data)).join("");
+      }
 
       if ( !change.evaluateOnApplication ) continue;
+      if ( this.hasStackReference(change.value) ) {
+        throw new Error(_loc("DND5E.EFFECT.Reapplication.StackEvaluationError", {
+          option: _loc("DND5E.EFFECT.BASE.FIELDS.changes.element.evaluateOnApplication.label")
+        }));
+      }
       const roll = await new Roll(change.value).evaluate();
       if ( !Number.isFinite(roll.total) ) throw new Error("Expected a finite roll total.");
       change.value = roll.total;
@@ -1224,6 +1252,9 @@ export default class ActiveEffect5e extends DependentDocumentMixin(foundry.docum
     if ( this.type === "enchantment" ) properties.push("DND5E.ENCHANTMENT.Label");
     if ( this.system.magical ) properties.push("DND5E.ITEM.Property.Magical");
     properties = properties.map(p => _loc(p));
+    if ( (this.parent instanceof Actor) && (this.system.reapplication === "stack") ) {
+      properties.push(_loc("DND5E.EFFECT.Reapplication.StackCount", { count: this.system.stacks }));
+    }
     properties.unshift(...this.statuses.map(id => CONFIG.statusEffects[id]?.name).filter(_ => _));
 
     return {
@@ -1262,12 +1293,15 @@ export default class ActiveEffect5e extends DependentDocumentMixin(foundry.docum
     let source = await this.getSource();
     if ( source instanceof RegionBehavior ) source = this.getSourceActor() ?? source;
     const special = this.getSpecialDurationParts();
+    const { reapplication, stacks } = this.system;
     return {
       id, name, img, disabled, duration, source,
       changes: await Promise.all(this.changes.map(change => this.getSheetChangeContext(change))),
       durationIcon: special?.icon ?? "fa-clock",
       durationParts: special ? [special.label] : this.getDurationParts(),
       showDuration: !this.expirySupportsDuration() || Number.isFinite(this.duration.value),
+      showStacks: (this.parent instanceof Actor) && (reapplication === "stack") && (stacks > 1),
+      stacks,
       effect: this
     };
   }
