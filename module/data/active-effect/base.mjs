@@ -1,7 +1,7 @@
 import ActiveEffectDataModel from "../abstract/active-effect-data-model.mjs";
 import FiltersField from "../fields/filters-field.mjs";
 
-const { BooleanField, SchemaField, SetField, StringField } = foundry.data.fields;
+const { BooleanField, NumberField, SchemaField, SetField, StringField } = foundry.data.fields;
 
 /**
  * @import { BaseActiveEffectSystemData } from "./_types.mjs";
@@ -28,9 +28,19 @@ export default class BaseEffectData extends ActiveEffectDataModel {
       ...super.defineSchema(),
       conditions: new FiltersField(),
       magical: new BooleanField(),
+      reapplication: new StringField({
+        required: true,
+        initial: "refresh",
+        choices: {
+          refresh: "DND5E.EFFECT.Reapplication.Refresh",
+          separate: "DND5E.EFFECT.Reapplication.Separate",
+          stack: "DND5E.EFFECT.Reapplication.Stack"
+        }
+      }),
       rider: new SchemaField({
         statuses: new SetField(new StringField())
-      })
+      }),
+      stacks: new NumberField({ required: true, integer: true, min: 1, initial: 1 })
     };
   }
 

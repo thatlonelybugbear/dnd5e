@@ -332,13 +332,19 @@
         }
       }
 
-      /* Effect Duration */
+      /* Effect Duration & Stacks */
       .effect-name {
         .name { flex: 1; }
+
+        .effect-pills {
+          align-items: center;
+          display: flex;
+          white-space: nowrap;
+        }
       }
 
       /* Effect Source / Change Value */
-      .effect-detail {
+      .effect-detail, .effect-stack-count {
         border: none;
         inline-size: 150px;
       }
@@ -555,7 +561,7 @@
     }
   }
 
-  .effect-name .duration {
+  .effect-name .effect-pills .pill {
     align-items: center;
     color: var(--color-text-secondary);
     text-transform: uppercase;

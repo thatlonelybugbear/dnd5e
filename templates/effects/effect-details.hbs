@@ -16,6 +16,13 @@
     {{ formGroup fields.transfer value=source.transfer input=inputs.createCheckboxInput rootId=rootId }}
     {{/if}}
 
+    {{#if (and showReapplication systemFields.reapplication)}}
+    {{ formGroup systemFields.reapplication value=source.system.reapplication rootId=partId localize=true }}
+    {{/if}}
+    {{#if showStacks}}
+    {{ formGroup systemFields.stacks value=source.system.stacks rootId=partId }}
+    {{/if}}
+
     {{#if systemFields.magical}}
     {{ formGroup systemFields.magical value=source.system.magical input=inputs.createCheckboxInput rootId=partId }}
     {{/if}}

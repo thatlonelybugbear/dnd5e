@@ -110,13 +110,22 @@
     <div class="name name-stacked">
         <span class="title">{{ name }}</span>
     </div>
-    {{#if showDuration}}
-    <div class="duration pill transparent">
-        <i class="fa-solid {{ durationIcon }}" inert></i>
-        <span class="most-significant">{{ durationParts.[0] }}</span>
-        {{#if durationParts.[1]}}
-        <span class="separator">&vert;</span>
-        <span class="least-significant">{{ durationParts.[1] }}</span>
+    {{#if (or showStacks showDuration)}}
+    <div class="effect-pills">
+        {{#if showStacks}}
+        <div class="item-detail effect-stack-count">
+            <div class="pill transparent"><span>{{ localize "DND5E.EFFECT.Reapplication.StacksCompact" count=stacks }}</span></div>
+        </div>
+        {{/if}}
+        {{#if showDuration}}
+        <div class="duration pill transparent">
+            <i class="fa-solid {{ durationIcon }}" inert></i>
+            <span class="most-significant">{{ durationParts.[0] }}</span>
+            {{#if durationParts.[1]}}
+            <span class="separator">&vert;</span>
+            <span class="least-significant">{{ durationParts.[1] }}</span>
+            {{/if}}
+        </div>
         {{/if}}
     </div>
     {{/if}}

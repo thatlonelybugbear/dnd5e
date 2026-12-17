@@ -2700,8 +2700,24 @@
     }
   },
   "AttributeKeyTooltip": "For a list of common keys and their accepted values, see <a href=\"{url}\">the wiki</a>.",
+  "Reapplication": {
+    "Refresh": "Refresh Existing Effect",
+    "Separate": "Create Separate Effect",
+    "Stack": "Add a Stack",
+    "StackCount": "Stacks: {count}",
+    "StacksCompact": "{count} stacks",
+    "StackEvaluationError": "Uncheck {option} to keep @effect.stacks live."
+  },
   "BASE": {
     "FIELDS": {
+      "reapplication": {
+        "label": "On Reapplication",
+        "hint": "Choose what happens when this effect is applied again from the effect tray."
+      },
+      "stacks": {
+        "label": "Stacks",
+        "hint": "The number of applications tracked by this effect. Use @effect.stacks in a change value to reference this count. Delete the effect to remove the last stack."
+      },
       "changes": {
         "element": {
           "conditions": {
